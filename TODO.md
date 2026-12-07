@@ -4,6 +4,7 @@
 
 ### Cours Docker
 - [ ] Rejouer les sorties marquées « à rejouer » avec `conteneurisation/cm/rejouer.sh` sur un Debian 13 (docker.io 26.1.5, AppArmor), puis les recopier dans les diapos
+- [ ] Préciser la diapo « --init : quand l’utiliser ? » : avec un `CMD` en forme shell, tini relaie SIGTERM au shell, qui meurt sans le transmettre ; le programme ne s’arrête pas proprement (testé avec tini et dash dans un espace de noms PID)
 
 ### Cours Virtualisation
 - [ ] Rejouer les sorties types (KVM, TP) avec `virtualisation/cm/rejouer-tp.sh` sur une machine avec KVM, puis remplacer les sorties des diapos et les mentions « à rejouer » des notes
