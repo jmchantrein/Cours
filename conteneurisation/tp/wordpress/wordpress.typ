@@ -277,12 +277,15 @@ l’étape 2 reprendra ce fichier pour l’améliorer.
 + Lancez un conteneur avec `-v /var/lib/mysql`, sans nom. Où sont les données ? Que deviennent-elles à la
   suppression du conteneur ?
 + Comment sauvegarder la base depuis l’hôte ?
++ Prédisez, puis vérifiez : dans le conteneur, créez un fichier dans `/var/www/html` et un autre dans `/tmp`,
+  puis supprimez le conteneur et relancez-le. Lequel retrouvez-vous ? Que montre `docker container diff`
+  avant la suppression ?
 
 #corrige(titre: [Réponses])[
   + À son premier montage, un volume nommé vide reçoit le contenu que l’image possède à cet endroit.
   + Le dossier de l’hôte masque le contenu de l’image, sans copie : MariaDB ne trouve plus sa base et ne démarre
     pas. Le conteneur reste pourtant en vie, puisque son PID 1 est Apache : le site répond par une erreur de
-    connexion à la base. C’est le premier des #d("montages-pieges")[deux pièges des montages]. Les images officielles contournent
+    connexion à la base. C’est le premier des #d("montages-pieges")[trois pièges des montages]. Les images officielles contournent
     ce piège par un script d’entrée qui initialise la base quand le dossier est vide : vous le verrez à l’étape 7.
   + Dans un volume anonyme, que `docker volume ls` désigne par une longue empreinte. Il survit au conteneur,
     sauf si celui-ci est lancé avec `--rm` ou supprimé avec `docker container rm -v`.
@@ -292,12 +295,16 @@ l’étape 2 reprendra ce fichier pour l’améliorer.
         mariadb-dump --user=admin --password=tempo wordpress > "sauvegarde_$(date +%F).sql"
     ```]
     Un export complète le volume, il ne le remplace pas.
+  + Le fichier de `/var/www/html` est retrouvé : il est dans le volume `source_code_wordpress`, qui survit au
+    conteneur. Celui de `/tmp` est perdu : il était dans la couche en écriture du conteneur, supprimée avec lui.
+    `docker container diff` liste cette couche : `/tmp` y figure, pas le volume, monté à côté. Voir le troisième
+    des #d("montages-pieges")[trois pièges des montages].
 ]
 
 #bloc(role: "danger")[`docker volume prune` supprime des données][
   Cette commande supprime les volumes anonymes qu’aucun conteneur n’utilise ; avec `--all`, elle supprime aussi
   les volumes nommés inutilisés. Un volume n’est « utilisé » que s’il existe un conteneur qui le monte, même
-  arrêté : après un `docker container rm`, plus rien ne protège vos données.
+  arrêté : après un `docker container rm`, le volume reste, mais plus rien ne l’empêche d’être supprimé par `prune`.
 ]
 
 #note(role: "pratique")[Pour des données temporaires, `--tmpfs /chemin` monte un système de fichiers en
@@ -339,6 +346,10 @@ l’étape 2 reprendra ce fichier pour l’améliorer.
 + Depuis le conteneur `wordpress`, comment le nom `db` est-il résolu ?
 + D’anciens tutoriels relient deux conteneurs par l’option `--link`. Pourquoi ne pas l’employer ?
 + Votre application compte deux services. Que deviendrait `build_and_launch.sh` avec vingt-cinq services ?
++ Prédisez, puis vérifiez : l’image de la base déclare `EXPOSE 3306`, mais le conteneur `db` est lancé sans `-p`.
+  Le conteneur `wordpress` joint-il la base ? Et l’hôte, sur `localhost:3306` ? À quoi sert donc `EXPOSE` ?
++ Un voisin veut ouvrir votre site depuis son poste. Quelle adresse tape-t-il ? Pourquoi pas l’adresse
+  `172.…` du conteneur `wordpress` ?
 
 #corrige(titre: [Réponses])[
   + Chaque conteneur n’a plus qu’un service : `USER` suffit à lui donner son utilisateur dès le premier
@@ -350,6 +361,13 @@ l’étape 2 reprendra ce fichier pour l’améliorer.
     réseaux utilisateur le remplacent et isolent en plus chaque application dans son réseau.
   + Un script difficile à maintenir : ordre de lancement, mises à jour, nettoyage, tout est à écrire.
     Compose décrit l’application au lieu de la lancer pas à pas : #d("pourquoi-compose")[Pourquoi Compose ?].
+  + `wordpress` joint la base : entre conteneurs d’un même réseau, le trafic est direct, sans publication.
+    L’hôte, lui, ne la joint pas sur `localhost:3306` (sauf si une autre base y écoute) : rien n’est publié.
+    `EXPOSE` documente le port du service ; seul `-p` publie, pour entrer depuis l’extérieur de l’hôte :
+    `docker container port db` ne liste rien. Voir #d("reseau-predire")[Réseau : prédire].
+  + `http://<adresse de votre hôte>:8080/` : `-p 8080:80` redirige le port 8080 de l’hôte vers le port 80 du
+    conteneur. Le réseau `172.…` des conteneurs est interne à votre hôte : le réseau de la salle n’a aucune
+    route vers lui.
 ]
 
 = Étape 6 : décrire l’application avec Compose <etape-6>
@@ -441,7 +459,7 @@ l’étape 2 reprendra ce fichier pour l’améliorer.
 
 #corrige(titre: [Réponses])[
   + Aux utilisateurs des conteneurs, que votre machine ne connaît que par leurs numéros. Il faut `sudo` pour
-    les supprimer : c’est le second des #d("montages-pieges")[deux pièges des montages].
+    les supprimer : c’est le second des #d("montages-pieges")[trois pièges des montages].
   + Oui : le conteneur n’est plus #d("ephemere-un-service")[éphémère]. Son code ne vient plus de l’image mais
     du dossier monté, et relancer l’application ailleurs avec le même fichier ne redonne pas le même site. La
     méthode cohérente avec Docker : changer le tag de l’image, et ne faire persister que les contenus

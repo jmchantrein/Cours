@@ -1070,8 +1070,8 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
     ],
     bloc(role: "retenir")[Résumé][
       - Un `rm -rf` dans le conteneur ne touche que sa couche en écriture
-      - Supprimer le conteneur supprime ses données
-      - Pour garder des données : un *volume* (diapositive suivante)
+      - Supprimer le conteneur supprime sa couche en écriture, donc ce qu'il y a écrit
+      - Pour garder des données : un *montage* (dossier de l'hôte ou volume, diapositive suivante), qui survit au conteneur
     ],
   ),
   note: _note,
@@ -1092,25 +1092,26 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
       - Recommandé par la documentation Docker pour les données
     ],
   ),
-  note(role: "precaution")[Avant le « : », un chemin (`/…`) → montage de dossier ; un nom → volume nommé. Forme explicite, recommandée : `--mount type=volume,src=donnees,dst=/data` (ou `type=bind`).],
+  note(role: "precaution")[Avant le « : », un chemin (`/…`) → montage de dossier ; un nom → volume nommé, créé vide au lancement s'il n'existe pas. Forme explicite, recommandée : `--mount type=volume,src=donnees,dst=/data` (ou `type=bind`).],
   source-de: [#link("https://docs.docker.com/engine/storage/volumes/")[Docker, Volumes] · #link("https://docs.docker.com/engine/storage/bind-mounts/")[Docker, Bind mounts]],
   note: _note,
 )
 
-== Montages : deux pièges, à vous <montages-pieges>
-#let _note = [Laisser chercher : corrigé sur la diapositive suivante.]
+== Montages : trois pièges, à vous <montages-pieges>
+#let _note = [Faire écrire chaque prédiction avant de lancer la commande : corrigé sur les deux diapositives suivantes.]
 #anime(
   rang(
-    bloc(role: "question")[À vous][
+    bloc(role: "question")[À vous : prédisez, puis lancez][
       + Montez un *dossier vide de l'hôte* sur `/usr/share/nginx/html` d'un conteneur `nginx` (`-p 8080:80`), puis ouvrez `http://localhost:8080`. Que se passe-t-il ? Et avec un *volume nommé vide* ?
       + Depuis un conteneur `debian`, créez un dossier et un fichier dans un montage de dossier (`mkdir /data/build && touch /data/build/sortie`). Supprimez-les depuis l'hôte, *sans sudo*. Que se passe-t-il ? Pourquoi ?
+      + Relancez les deux `nginx` du 1, nommés `avec_dossier` et `avec_volume`. Dans chacun, créez `essai` dans la racine web et `/tmp/notes`, puis *supprimez les conteneurs*. Que reste-t-il, et où ?
     ],
   ),
   note(role: "pratique")[Prérequis : `mkdir vide partage` dans le répertoire courant (sinon Docker crée les dossiers absents au nom de root).],
   note: _note,
 )
 
-== Montages : deux pièges, corrigé
+== Montages : trois pièges, corrigé
 #let _note = [Sur docker.io 26.1.5 de Debian 13, nginx:1.29-alpine, debian:13 : dossier vide en bind mount → 403 ; volume nommé vide → 200 (pré-rempli depuis l’image) ; dossier créé par le conteneur : propriétaire 0, rm refusé à l’utilisateur 1000 ; avec --user 1000:1000, fichier à l’utilisateur. Lignes complètes de ls -ln à recopier avec conteneurisation/cm/rejouer.sh.]
 #corriges(note: _note,
   (1, [Dossier vide, puis volume nommé vide, sur la racine web de nginx],
@@ -1138,6 +1139,33 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
   # la parade : écrire sous votre UID
   $ docker container run --rm --user $(id -u):$(id -g) \
       -v $PWD/partage:/data debian touch /data/f
+  ```])),
+)
+
+== Montages : trois pièges, corrigé (suite)
+#let _note = [Sur Docker 29.9.3, nginx:alpine (1.31.10), à rejouer sur docker.io 26.1.5 de Debian 13 avec conteneurisation/cm/rejouer.sh. docker container diff liste les changements de la couche en écriture par rapport à l'image : A ajouté, C modifié, D supprimé ; grep ne garde ici que /tmp et la racine web (nginx écrit aussi dans /run et /var/cache). Le fichier essai créé dans avec\_dossier, lui aussi, n'est pas dans la couche : il est dans vide/, sur l'hôte. Un volume nommé ne disparaît qu'avec docker volume rm ; un volume anonyme (-v /chemin, sans nom) disparaît avec --rm ou docker container rm -v.]
+#corriges(note: _note,
+  (3, [Fichiers écrits dans un montage et dans `/tmp`, puis conteneurs supprimés],
+    reponse(terminal(titre: none, taille: px(18))[```
+  $ docker container exec avec_dossier \
+      touch /usr/share/nginx/html/essai /tmp/notes
+  $ docker container exec avec_volume \
+      touch /usr/share/nginx/html/essai /tmp/notes
+  $ docker container diff avec_volume | grep -e tmp -e html
+  C /tmp
+  A /tmp/notes
+  # essai n'y est pas : un montage est hors de la couche en écriture
+  $ docker container rm -f avec_dossier avec_volume
+  avec_dossier
+  avec_volume
+  $ ls vide
+  essai
+  # fichier de l'hôte : il reste
+  $ docker container run --rm -v vide_nomme:/d alpine ls /d
+  50x.html
+  essai
+  index.html
+  # le volume survit au conteneur ; /tmp/notes a disparu avec lui
   ```])),
 )
 
@@ -1498,6 +1526,83 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
   ),
   source-de: [#link("https://docs.docker.com/engine/network/drivers/bridge/")[Docker, pilote bridge]],
   note: _note,
+)
+
+== Réseau : prédire, à vous <reseau-predire>
+#let _note = [Faire écrire chaque prédiction avant de lancer la commande : corrigé sur les deux diapositives suivantes. L'image nginx déclare EXPOSE 80.]
+#anime(
+  rang(
+    bloc(role: "pratique", poids: 0.8)[Terminal][
+      #terminal(taille: px(19))[
+  ```
+  $ docker container run -d --name srv nginx
+  $ docker container run -d --name cli \
+      alpine sleep infinity
+  # … (chaque run -d affiche l'identifiant
+  #    du conteneur)
+  ```
+      ]
+    ],
+    bloc(role: "question", poids: 1.2)[À vous : prédisez, puis lancez][
+      + `docker container exec cli wget -qO- srv` : que répond-il ? Et avec l'*adresse IP* de `srv` ?
+      + `srv` n'a pas d'option `-p`. `cli` peut-il le joindre ? À quoi sert alors le `EXPOSE 80` de l'image ?
+      + Reliez `srv` et `cli` à un réseau utilisateur `app` (`docker network connect`), puis relancez le `wget` par le nom.
+      + Un collègue veut la page de `srv` depuis *un autre poste* du réseau local. Que faites-vous, et quelle adresse tape-t-il ?
+    ],
+  ),
+  note: _note,
+)
+
+== Réseau : prédire, corrigé
+#let _note = [Sorties réelles, Docker 29.9.3, nginx:alpine (1.31.10) ; à rejouer sur docker.io 26.1.5 de Debian 13 avec conteneurisation/cm/rejouer.sh. L'adresse 172.17.0.2 varie : docker container inspect la donne. docker container port liste les ports publiés : rien ici, malgré EXPOSE 80. Doc Docker (Dockerfile reference, EXPOSE) : « The EXPOSE instruction doesn't actually publish the port. It functions as a type of documentation ».]
+#corriges(note: _note,
+  (1, [`wget` par le nom, puis par l'adresse IP, sur le bridge par défaut],
+    reponse(terminal(titre: none, taille: px(18))[```
+  $ docker container exec cli wget -qO- srv
+  wget: bad address 'srv'
+  # bridge par défaut : pas de résolution de noms
+  $ docker container inspect srv \
+      -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
+  172.17.0.2
+  $ docker container exec cli wget -qO- 172.17.0.2 | grep title
+  <title>Welcome to nginx!</title>
+  # même bridge : trafic direct, par IP
+  ```])),
+  (2, [Sans `-p` : joignable ? Rôle d'`EXPOSE`],
+    reponse(terminal(titre: none, taille: px(18))[```
+  # oui : la réponse 1 l'a joint, sans -p
+  $ docker container port srv
+  # rien : EXPOSE documente le port, il ne publie rien
+  # -p ne sert qu'à entrer depuis l'extérieur de l'hôte
+  ```])),
+)
+
+== Réseau : prédire, corrigé (suite)
+#let _note = [Sorties réelles, Docker 29.9.3, nginx:alpine (1.31.10). Sur un hôte avec IPv6, docker container ls montre aussi [::]:8080-\>80/tcp. L'hôte lui-même joint 172.17.0.2, puisqu'il est relié à docker0 ; le poste du collègue, non : le réseau local n'a aucune route vers 172.17.0.0/16, réseau privé interne à l'hôte. On ne peut pas ajouter -p à un conteneur existant : il faut en lancer un nouveau. Publier srv (ou le relancer avec -p) suffit ; un conteneur qui ne doit être joint que par d'autres conteneurs (une base) ne se publie pas.]
+#corriges(note: _note,
+  (3, [Réseau utilisateur, puis `wget` par le nom],
+    reponse(terminal(titre: none, taille: px(18))[```
+  $ docker network create app
+  # … (identifiant du réseau)
+  $ docker network connect app srv
+  $ docker network connect app cli
+  $ docker container exec cli wget -qO- srv | grep title
+  <title>Welcome to nginx!</title>
+  # réseau utilisateur : DNS intégré (127.0.0.11)
+  ```])),
+  (4, [La page de `srv` depuis un autre poste],
+    reponse(terminal(titre: none, taille: px(18))[```
+  $ docker container run -d --name pub -p 8080:80 nginx
+  # … (identifiant du conteneur)
+  $ docker container ls --format 'table {{.Names}}\t{{.Ports}}'
+  NAMES     PORTS
+  pub       0.0.0.0:8080->80/tcp
+  cli
+  srv       80/tcp
+  # srv : port documenté ; pub : port publié (DNAT)
+  # le collègue tape http://<IP de l'hôte>:8080
+  # 172.17.0.x : réseau interne à l'hôte, sans route depuis le réseau local
+  ```])),
 )
 
 = Utilisation avancée
