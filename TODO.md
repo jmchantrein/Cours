@@ -55,6 +55,9 @@ Décisions du 2026-11-27 (suite, après lecture du module `arbo` par l’auteur)
 - [ ] Page de cours : dans la VM, l’invite du pager de `man` affiche un nom de fichier temporaire ; le démarrage prend environ 7 s de plus quand la page crée `~/atelier`
 - [ ] Module `clavier` : faits sur Katherine Johnson et Hedy Lamarr non revérifiés en ligne (`nasa.gov`, `britannica.com`, `gnu.org` bloqués dans cet environnement) ; diapo « L’écran et la session », panneau « avant » de Ctrl+D : curseur à placer sur une ligne vide ; dans la page, le geste qui suit une nouvelle session n’attend pas la nouvelle invite (échec intermittent observé à 1280 × 650)
 - [ ] `host-shell-access` : fermeture d’onglet par Ctrl+W, Ctrl+T, Ctrl+N non interceptable (réservés par le navigateur) ; garde-fou `beforeunload` vérifié en navigation seulement
+- [ ] tmux sort du cours Accès distants (demande de l’auteur, 2026-12-08) : module `tmux` du cours Fondements, après `processus` ; diaporama `shell/cm/tmux.typ` déplacé tel quel (à remettre en scène à son tour), TP déplacé en `shell/tp/tmux/` ; le cours devient « Accès distants : SSH, WireGuard »
+- [ ] Artefacts : l’encadré « Expérience » à gauche du simulateur (demande de l’auteur, 2026-12-08)
+- [ ] Artefacts : autre nom à trouver (demande de l’auteur, 2026-12-08) ; proposition : « simulateur » ; le renommage touche les dossiers `<cours>/artefacts/`, `commun/artefact.*`, les règles et l’accueil
 - [ ] Cours Shell — les treize autres modules, dans l’ordre de l’index ; découpage de `shell/cm/shell.typ` ; artefacts reconçus là où le sujet s’y prête
 - [ ] Les six autres cours, après validation de la méthode sur le cours Shell
 
