@@ -67,13 +67,11 @@ Sept cours, à lire dans l’ordre de la page : les outils de l’administrateur
 = Les machines : accès, virtualisation, conteneurs
 
 #cartes(
-  carte([Accès distants : SSH, tmux, WireGuard], illustration: "tunnel")[
-    Entrer sur une machine sans mot de passe, y travailler dans des sessions qui survivent à la coupure, relier
-    deux réseaux par un tunnel chiffré.
+  carte([Accès distants : SSH, WireGuard], illustration: "tunnel")[
+    Entrer sur une machine sans mot de passe, rebondir par un bastion, relier deux réseaux par un tunnel chiffré.
     #actions(
       bouton(principal: true, [Diapositives], pdf("acces-distants", "projection")),
       bouton([TP : SSH : clés, bastion, tunnel, durcissement], "acces-distants/tp/ssh/"),
-      bouton([TP : Travailler dans tmux], "acces-distants/tp/tmux/"),
       bouton([TP : Un tunnel WireGuard], "acces-distants/tp/wireguard/"),
     )
     #rendus("acces-distants")

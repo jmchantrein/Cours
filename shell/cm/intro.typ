@@ -65,7 +65,7 @@
 == La carte du cours
 
 #slide[
-  #carte-progression(ici: "intro", etiquette: [Départ], h: 120, px-y: 126, taille: z(18))
+  #carte-progression(ici: "intro", etiquette: [Départ], px-y: 128, taille: z(17))
   #v(px(6))
   #note(role: "retenir", taille: z(25))[À la fin : se repérer et agir sur les fichiers, gérer les droits, enchaîner des commandes par des tubes, écrire des scripts robustes, transformer du texte avec sed et awk. Chaque module tient pour acquis ceux d’où partent ses flèches.]
   #speaker-note[La carte est calculée à partir de l’index (shell/progression.yaml) : #prog.modules.len() modules, numérotés dans l’ordre des séances ; une flèche va d’un module à celui qui en a besoin. On part du module #numero("intro") ; le #module-ref("clavier") suit, puis le #module-ref("arbo").]

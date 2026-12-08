@@ -32,8 +32,11 @@
 #let pied-module(id) = [Administration système GNU/Linux · module #numero(id)]
 
 // Neuf colonnes tiennent dans la largeur d’une diapo (1 664 px) : nœud de 164 px, pas de 186 px ; la pastille du
-// numéro ouvre le titre, dans le même paragraphe, pour lui laisser toute la largeur du nœud.
-#let carte-progression(ici: none, etiquette: [Vous êtes ici], l: 164, h: 120, px-x: 186, px-y: 132, taille: px(18)) = {
+// numéro ouvre le titre, dans le même paragraphe, pour lui laisser toute la largeur du nœud. Titres en 17 px (15 en
+// variante dyslexie, qui espace les lettres), nœud de 124 px de haut (quatre lignes), pas vertical de 164 px :
+// l’étiquette « vous êtes ici » ou « acquis » (34 px) tient entre deux lignes de nœuds sans en couvrir un.
+#let carte-progression(ici: none, etiquette: [Vous êtes ici], l: 164, h: 124, px-x: 186, px-y: 164,
+  taille: px(if dys { 15 } else { 17 })) = {
   let acquis = if ici != none { ancetres(ici) } else { () }
   let pos(m) = (m.carte.col * px-x, 30 + m.carte.lig * px-y)
   let ncol = calc.max(..mods.map(m => m.carte.col)) + 1
@@ -60,7 +63,13 @@
         fill: if est-acquis { roles.reponse.fond } else if est-ici { roles.notion.fond } else { c.fond },
         stroke: if est-ici { px(5) + c.bleu } else if est-acquis { px(2) + roles.reponse.entete } else { px(1.5) + c.filet },
         text(size: taille, weight: if est-ici { 700 } else { 500 }, hyphenate: false,
-          [#pastille(m.ordre, t: taille) #m.titre])))
+          par(leading: 0.5em, [#pastille(m.ordre, t: taille) #m.titre]))))
+    }
+    // les étiquettes après tous les nœuds : celle d’un nœud n’est pas recouverte par le nœud de la ligne au-dessus
+    for m in mods {
+      let (x, y) = pos(m)
+      let est-ici = m.id == ici
+      let est-acquis = m.id in acquis
       if est-ici {
         pose(x, y - 34, box(fill: c.bleu, radius: (top: px(8)), inset: (x: px(10), y: px(4)),
           text(size: px(20), weight: 700, fill: c.fond, etiquette)))

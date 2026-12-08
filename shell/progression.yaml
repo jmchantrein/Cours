@@ -31,9 +31,9 @@
 #   prérequis direct, chacune renvoyant au module qui y répond.
 # - `corrections` : ce qu’il faut déplacer ou ajouter dans le matériau existant pour que chaque notion soit
 #   introduite avant son premier emploi.
-# - Les diapos actuelles sont désignées par l’étiquette de leur titre (`<ancre>` de shell/cm/shell.typ) ou, sans
-#   étiquette, par leur titre ; les TP par leur dossier et leurs étapes ; les pages de cours par
-#   shell/pages/<module>/<module>.typ.
+# - Les diapos actuelles sont désignées par l’étiquette de leur titre (`<ancre>` de shell/cm/shell.typ, ou du
+#   diaporama du module, shell/cm/<module>.typ) ou, sans étiquette, par leur titre ; les TP par leur dossier et
+#   leurs étapes ; les pages de cours par shell/pages/<module>/<module>.typ.
 # - Le repère de contexte des diapos et des pages : l’arbre dessiné dans une colonne à gauche (compte, répertoire
 #   courant dans l’arborescence, ce qu’il contient, variables).
 
@@ -589,8 +589,57 @@ modules:
       modele: "Un arbre de processus et le trajet d’un signal : qui l’envoie (Ctrl+C au groupe de premier plan, kill à un PID), qui le reçoit, ce que fait le processus (action par défaut, capture, ignorance) ; PID 1 n’a pas d’action par défaut."
       geste: "L’étudiant choisit un processus et un signal, prédit lesquels meurent, puis voit le signal se propager ; le cas du PID 1 qui reste debout prépare `--init` du cours conteneurisation."
 
-  - id: regex
+  - id: tmux
     ordre: 13
+    titre: "tmux : un terminal qui survit à sa fenêtre"
+    sous-titre: "Sessions, fenêtres, panneaux ; se détacher, se rattacher ; piloter sans s’attacher"
+    carte: {col: 6, lig: 3}
+    duree: 45
+    requiert: [processus]   # SIGHUP est un signal ; ps pour voir le travail survivre ou mourir
+    # « piloter par script » n’impose pas scripts : send-keys et capture-pane se tapent à l’invite, comme toute
+    # commande ; un vrai script tmux (shebang, arguments) le ferait requérir, et placerait le nœud en colonne 8.
+    introduit:
+      - "fermer le terminal envoie SIGHUP (raccroché) à ce qui y tourne"
+      - "multiplexeur de terminaux : un serveur tmux garde les terminaux, un client les affiche"
+      - "session, fenêtre, panneau ; la cible `session:fenêtre.panneau`"
+      - "se détacher, se rattacher : `tmux new -s`, `tmux ls`, `tmux attach -t`, `tmux kill-session`"
+      - "le préfixe Ctrl+b, puis une touche"
+      - "piloter sans s’attacher : `send-keys`, `capture-pane`"
+      - "configurer : `~/.tmux.conf`, mode copie"
+    sait-faire: "Lancer un travail long dans une session tmux, fermer son terminal, s’y rattacher ; découper une fenêtre en panneaux ; taper et lire dans un panneau sans s’y attacher."
+    pourquoi: "Un travail long (une mise à jour, une compilation) ne doit pas dépendre d’une fenêtre ou d’une connexion qui peut tomber ; tmux le garde, et range plusieurs terminaux dans une seule fenêtre."
+    ouverture:
+      - {question: "Ctrl+C arrête `sleep 600` : qui prévient le programme, et comment ?", renvoi: processus}
+    supports:
+      recommandes: [diapos, page]
+      pourquoi: "Les diapos pour la salle : le terminal qui se ferme, et l’arbre serveur, session, fenêtre, panneau, qui se construit clic après clic. La page pour les gestes : la VM du terminal a tmux, chacun crée sa session, s’en détache, s’y rattache."
+    diapos:
+      etat: partiel
+      existant:
+        - "<tmux-probleme> Fermer le terminal, et le travail est perdu"
+        - "<tmux-survie> tmux : un serveur qui garde les terminaux"
+        - "<tmux-hierarchie> Serveur, session, fenêtre, panneau"
+        - "<tmux-commandes> Construire l’arbre en commandes"
+        - "<tmux-clavier> Au clavier : le préfixe Ctrl+b"
+        - "<tmux-script> Piloter tmux sans s’y attacher : send-keys, capture-pane"
+        - "<tmux-conf> Configurer tmux : ~/.tmux.conf"
+        - "<exercice-tmux> À vous : tmux, et ses deux corrigés"
+      manque:
+        - "la mise en scène : diapos déplacées du cours Accès distants (le 8 décembre 2026) sans être reprises ; la liste de ce qui relève de l’ancienne forme est en tête de shell/cm/tmux.typ"
+    page:
+      etat: a-faire
+      propose: "shell/pages/tmux : tmux new -d -s admin -n edition ; tmux ls ; split-window, new-window ; list-panes -a -F ; send-keys et capture-pane ; tmux new -s maj sleep 600, préfixe d, tmux attach -t maj ; kill-session."
+    tp:
+      etat: present
+      existant: "tmux (shell/tp/tmux, venu d’acces-distants/tp/tmux), toutes ses étapes"
+    artefact:
+      etat: possible
+      priorite: basse
+      modele: "L’arbre serveur, sessions, fenêtres, panneaux, et les clients attachés ; fermer un client ne touche pas l’arbre, tuer le serveur l’efface."
+      geste: "L’étudiant ferme un terminal, tue une session ou coupe un panneau, et prédit ce qui reste ; la diapo <tmux-hierarchie> montre déjà l’arbre, l’artefact n’ajouterait que la manipulation."
+
+  - id: regex
+    ordre: 14
     titre: "Décrire un motif : expressions régulières"
     carte: {col: 6, lig: 2}
     duree: 30
@@ -629,7 +678,7 @@ modules:
       geste: "L’étudiant modifie le motif un caractère à la fois et prédit quelles lignes restent ; il bascule basique / étendue et voit `+` changer de sens. Les testeurs d’expressions régulières abondent : l’intérêt propre est la comparaison joker / BRE / ERE."
 
   - id: sed
-    ordre: 14
+    ordre: 15
     titre: "sed : éditer un flux, ligne par ligne"
     carte: {col: 7, lig: 2}
     duree: 45
@@ -674,7 +723,7 @@ modules:
       geste: "L’étudiant fait défiler les lignes une à une, prédit pour chacune si la plage est ouverte et ce qui sortira ; il déplace les bornes d’une plage ou ajoute `-n` et `p` et voit les lignes doublées ou disparues."
 
   - id: awk
-    ordre: 15
+    ordre: 16
     titre: "awk : des colonnes, un motif, une action"
     carte: {col: 8, lig: 2}
     duree: 45
@@ -723,6 +772,7 @@ hors-shell:
   - {sujet: "find, liens, tar", module: retrouver, decision: "gardé, comme branche latérale : seuls scripts (sauvegarde) et les cours suivants en dépendent"}
   - {sujet: "cron", module: scripts, decision: "annexe du module scripts, marquée hors cadre ; sa vraie place est un cours d’administration système"}
   - {sujet: "processus et signaux", module: processus, decision: "nouveau nœud : demandé par conteneurisation (PID 1, forme exec, --init), il ne tient dans aucun autre"}
+  - {sujet: "tmux", module: tmux, decision: "venu du cours Accès distants : un outil du terminal, pas un accès distant ; Accès distants y renvoie pour une session longue sur un serveur"}
   - {sujet: "éditeur de texte", module: fichiers, decision: "le minimum de nano dans fichiers ; Vim reste au cours edition-formats"}
 
 # Modules d’autres cours du dépôt qui dépendront de nœuds de celui-ci (sans construire leur index).
@@ -736,7 +786,6 @@ liens-externes:
   - {cours: acces-distants, module: "SSH : clés, ~/.ssh/config", requiert: [arbo, droits]}   # StrictModes : 600, 700
   - {cours: acces-distants, module: "scp et rsync", requiert: [arbo]}
   - {cours: acces-distants, module: "Modifier sshd_config, durcir", requiert: [sed]}
-  - {cours: acces-distants, module: "tmux : une coupure, et le travail est perdu ; piloté par script", requiert: [processus, scripts]}
   - {cours: acces-distants, module: "WireGuard : clés (wg genkey | tee | wg pubkey)", requiert: [flux, droits]}
   - {cours: ansible, module: "Introduction : la boucle ssh dérive", requiert: [langage, scripts]}
   - {cours: ansible, module: "shell et command : changed à chaque passage", requiert: [robustesse]}

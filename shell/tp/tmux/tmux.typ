@@ -1,20 +1,20 @@
 // TP « Travailler dans tmux » — page web compilée par Typst (voir commun/README.md, « Pages web »).
 // Compilation (depuis la racine du dépôt) :
 //   typst compile --root . --font-path commun/fonts --features html --format html \
-//     acces-distants/tp/tmux/tmux.typ build/tmux.html
+//     shell/tp/tmux/tmux.typ build/tmux.html
 // Les corrigés sont les fichiers de corrige/, testés par tester.sh : la page les affiche tels quels.
 
 #import "../../../commun/theme-tp.typ": *
 
-#let pdf = "../../cm/acces-distants-projection.pdf"
-// Renvoi vers une diapositive du cours, par l’étiquette de son titre.
+#let pdf = "../../cm/tmux-projection.pdf"
+// Renvoi vers une diapositive du module tmux, par l’étiquette de son titre.
 #let d(ancre, corps) = diapo(pdf, ancre, corps)
 // Fichier du corrigé.
 #let f(chemin, lang: auto) = fichier("corrige/" + chemin, read("corrige/" + chemin), lang: lang)
 
 #show: page-web.with(
   titre: [Travailler dans tmux],
-  surtitre: [Accès distants · travaux pratiques],
+  surtitre: [Fondements de l’administration système GNU/Linux · travaux pratiques],
   sous-titre: [Des sessions, des fenêtres et des panneaux qui survivent à la coupure du terminal],
   auteur: [Jean-Mathieu Chantrein],
   date: [novembre 2026],
@@ -22,8 +22,9 @@
   terminal: ("vm", "host-shell-access"),
   depart: (ici: "~"),   // état de départ : la VM l’installe à son démarrage
   liens: (
+    ([Le cours], "../../index.html"),
     ([Diapos du cours], pdf),
-    ([Corrigés], "https://github.com/jmchantrein/Cours/tree/main/acces-distants/tp/tmux/corrige"),
+    ([Corrigés], "https://github.com/jmchantrein/Cours/tree/main/shell/tp/tmux/corrige"),
     ([Manuel de tmux], "https://man.openbsd.org/tmux"),
   ),
 )

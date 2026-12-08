@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rejoue les démonstrations du cours « Accès distants » (SSH, tmux, WireGuard) et relève les versions.
+# Rejoue les démonstrations du cours « Accès distants » (SSH, WireGuard) et relève les versions.
+# tmux est devenu un module du cours Fondements : ses démonstrations sont dans shell/cm/rejouer-tmux.sh.
 # Les machines du cours (poste, bastion, serveur ; pair-a, pair-b, pair-c) sont ici des conteneurs jetables :
 # un labo, pas une architecture à reproduire (le cours Conteneurisation enseigne « pas de sshd dans un conteneur »).
 #
@@ -56,7 +57,7 @@ if [ $# -eq 0 ]; then
   cat > "$CTX/Dockerfile" <<'EOF'
 FROM debian:13-slim
 RUN apt-get update && apt-get install -y --no-install-recommends \
-      openssh-server openssh-client tmux wireguard-tools iproute2 iputils-ping procps \
+      openssh-server openssh-client wireguard-tools iproute2 iputils-ping procps \
       python3 curl rsync sshpass tcpdump bsdutils && \
     (apt-get install -y --no-install-recommends wireguard-go || true) && \
     rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_*
@@ -100,7 +101,7 @@ done
 for m in bastion serveur; do prep "$m" '/usr/sbin/sshd -E /var/log/sshd.log'; done
 
 titre "Versions"
-root_sur poste 'ssh -V 2>&1; tmux -V; wg --version; . /etc/os-release; echo "$PRETTY_NAME"'
+root_sur poste 'ssh -V 2>&1; wg --version; . /etc/os-release; echo "$PRETTY_NAME"'
 
 # ======================================================================
 titre "SSH · générer la paire de clés"
@@ -224,67 +225,6 @@ sur exo "ssh -G -p 2222 admin@bastion.example.org | grep -E '^(hostname|user|por
 sur exo "ssh -G base | grep -E '^(hostname|user|proxyjump) '"
 sur exo "ssh -G -L 3000:localhost:3000 base | grep -E '^localforward '"
 docker container rm -f "${P}"-exo >/dev/null
-
-# ======================================================================
-titre "tmux · sans tmux, la coupure tue le travail"
-docker exec -d -u ada -w /home/ada -e HOME=/home/ada -e TERM=xterm "${P}"-poste script -qfc 'ssh -t serveur sleep 600' /dev/null
-sleep 3
-sur serveur 'pgrep -afx "sleep 600"'
-sur poste 'pkill -KILL -f "^ssh -t serveur"'
-sleep 2
-sur serveur 'pgrep -afx "sleep 600"; echo "code de retour : $?"'
-
-titre "tmux · avec tmux, la session survit"
-docker exec -d -u ada -w /home/ada -e HOME=/home/ada -e TERM=xterm "${P}"-poste script -qfc 'ssh -t serveur tmux new -s maj sleep 600' /dev/null
-sleep 3
-sur poste 'pkill -KILL -f "^ssh -t serveur"'
-sleep 2
-sur poste 'ssh serveur tmux ls'
-sur poste "ssh serveur 'pgrep -afx \"sleep 600\"'"
-sur poste 'ssh serveur tmux kill-session -t maj'
-
-titre "tmux · session, fenêtres, panneaux"
-sur serveur 'tmux new -d -s admin -n edition'
-sur serveur 'tmux split-window -h -t admin:edition'
-sur serveur 'tmux new-window -t admin -n journaux'
-sur serveur 'tmux new -d -s perso'
-sleep 1 # laisse le shell démarrer : le nom de fenêtre automatique devient « bash »
-sur serveur 'tmux ls'
-sur serveur "tmux list-panes -a -F '#{session_name}:#{window_index}.#{pane_index} #{window_name}'"
-sur serveur "tmux send-keys -t admin:journaux 'hostname; whoami' Enter"
-sleep 1
-sur serveur 'tmux capture-pane -p -t admin:journaux | grep -v "^$"'
-sur serveur 'tmux kill-session -t perso; tmux ls'
-sur serveur 'tmux kill-server'
-
-titre "tmux · configuration"
-prep serveur 'su ada -c "umask 022; cat > /home/ada/.tmux.conf" <<EOF
-set -g mouse on
-set -g history-limit 50000
-setw -g mode-keys vi
-set -g base-index 1
-setw -g pane-base-index 1
-bind | split-window -h
-bind _ split-window -v
-EOF'
-sur serveur 'cat ~/.tmux.conf'
-sur serveur 'tmux new -d -s essai; tmux show -g mouse; tmux show -g base-index; tmux show -gw mode-keys; tmux list-keys | grep -E "split-window( -[hv])?\$"'
-sleep 1
-sur serveur "tmux list-windows -F '#{window_index} #{window_name}'"
-sur serveur 'tmux kill-server'
-
-titre "tmux · corrigé de l'exercice"
-prep serveur 'rm -f /home/ada/.tmux.conf'
-sur serveur 'tmux new -d -s atelier -n edition'
-sur serveur 'tmux split-window -h -t atelier:edition'
-sur serveur 'tmux new-window -t atelier -n surveillance top'
-sleep 1
-sur serveur "tmux list-panes -s -t atelier -F '#{window_index}.#{pane_index} #{window_name} #{pane_current_command}'"
-sur serveur "tmux send-keys -t atelier:edition.1 'echo bonjour depuis le panneau de droite' Enter"
-sleep 1
-sur serveur 'tmux capture-pane -pJ -t atelier:edition.1 | grep -v "^$"'
-sur serveur 'tmux ls'
-sur serveur 'tmux kill-server'
 
 # ======================================================================
 titre "WireGuard · trois pairs sur un réseau ordinaire"

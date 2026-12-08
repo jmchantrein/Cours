@@ -248,7 +248,7 @@ d’un module ; `nom-module(index, id)` l’écrit. Exemple : `shell/index.typ`.
 
 ## Pages web : artefacts
 Un artefact est un petit logiciel interactif qui fait manipuler un concept : `<cours>/artefacts/<nom>/`.
-- `<nom>.typ` : une page `page-web(atelier: true, …)`, compacte, qui place l’artefact et son aide côte à côte :
+- `<nom>.typ` : une page `page-web(atelier: true, …)`, compacte, qui place l’aide à gauche et l’artefact à droite :
   `#artefact(read("<nom>.js"), style: read("<nom>.css"))[aide]`. L’aide énonce la règle (bloc `retenir`, renvoi
   `diapo(…)`) et propose des expériences : `#experiences(([question], [réponse], "recette"), …)`, montrées une
   à la fois. Le troisième élément, facultatif, nomme une recette que le script sait jouer, dans une carte à

@@ -42,7 +42,7 @@ const pages = {
   "tp-premiers-pas": "shell/tp/premiers-pas/premiers-pas.typ", "tp-fichiers": "shell/tp/fichiers/fichiers.typ",
   "tp-scripts": "shell/tp/scripts/scripts.typ", "tp-sed-awk": "shell/tp/sed-awk/sed-awk.typ",
   "tp-git-local": "git/tp/git-local/git-local.typ", "tp-git-distant": "git/tp/git-distant/git-distant.typ",
-  "tp-vim": "edition-formats/tp/vim/vim.typ", "tp-tmux": "acces-distants/tp/tmux/tmux.typ",
+  "tp-vim": "edition-formats/tp/vim/vim.typ", "tp-tmux": "shell/tp/tmux/tmux.typ",
   // Une page de cours : terminal à côté du texte, repère de contexte (le rejeu complet est dans tester-vm.mjs).
   "cours-arbo": "shell/pages/arbo/arbo.typ",
 };

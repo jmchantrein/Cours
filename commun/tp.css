@@ -167,7 +167,9 @@ html:has(body.atelier) { font-size: 93.75%; }
 .atelier .page { max-width: none; padding: .8rem 1.5rem .6rem; }
 .atelier .pied { padding: .45rem 1.5rem; font-size: .72rem; }
 .atelier .pied p { display: inline; margin: 0 .4rem; }
-.plan-atelier { display: grid; grid-template-columns: minmax(0, 2.05fr) minmax(17rem, 1fr); gap: 1.2rem; align-items: start;
+/* L’aide (la consigne, les expériences) à gauche, l’artefact à droite : on lit, puis on agit. L’ordre du document
+   est le même (theme-tp.typ, `artefact`) : clavier, lecteur d’écran et écran étroit, où tout s’empile, le suivent. */
+.plan-atelier { display: grid; grid-template-columns: minmax(17rem, 1fr) minmax(0, 2.05fr); gap: 1.2rem; align-items: start;
   width: 100%; max-width: 112rem; margin: 0 auto; }
 .aide { font-size: .85rem; line-height: 1.45; }
 .aide > :first-child { margin-top: 0; }

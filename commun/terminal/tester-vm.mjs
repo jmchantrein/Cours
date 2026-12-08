@@ -172,14 +172,14 @@ const SPECS = {
         "copie_fichiers_robuste.bash", "pipelines.sh", "solutions.bats") },
       { avant: /^\.\/a-relire\.sh/, fois: 2, dossier: "~/tp-scripts", fichiers: corrige("shell/tp/scripts", "a-relire.sh") }] },
   "shell/tp/sed-awk": {},
+  "shell/tp/tmux": { debut: ["tmux new -d -s atelier"],
+    sauter: [/^tmux (new -s|attach|list-panes -s -t atelier -F '#\{window_index\}\.#\{pane_index\} #\{window_name\} #\{pane_current_command\}'$)/, /^kill -KILL/, /^cd \/tmp$/, /^pwd$/],
+    fixtures: [{ avant: /^tmux new -d -s essai/, dossier: "~", fichiers: corrige("shell/tp/tmux", "tmux.conf", "session-atelier.sh").map(f => f) }],
+    attendu: [[/^tmux show -g base-index/, /^base-index 1$/m], [/^tmux show -gw mode-keys/, /^mode-keys vi$/m], [/^ps -o ppid=/, /^\s*\d+$/m],
+      [/^tmux list-windows -t atelier/, /edition[\s\S]*surveillance/]] },
   "git/tp/git-local": { ecarts: [/^git --version/] },
   "git/tp/git-distant": {},
   "edition-formats/tp/vim": { existe: ["~/dojo/1-survivre/depart.txt", "~/dojo/6-corriger/attendu.txt"], touches: true, sauter: [/^vimtutor/] },
-  "acces-distants/tp/tmux": { debut: ["tmux new -d -s atelier"],
-    sauter: [/^tmux (new -s|attach|list-panes -s -t atelier -F '#\{window_index\}\.#\{pane_index\} #\{window_name\} #\{pane_current_command\}'$)/, /^kill -KILL/, /^cd \/tmp$/, /^pwd$/],
-    fixtures: [{ avant: /^tmux new -d -s essai/, dossier: "~", fichiers: corrige("acces-distants/tp/tmux", "tmux.conf", "session-atelier.sh").map(f => f) }],
-    attendu: [[/^tmux show -g base-index/, /^base-index 1$/m], [/^tmux show -gw mode-keys/, /^mode-keys vi$/m], [/^ps -o ppid=/, /^\s*\d+$/m],
-      [/^tmux list-windows -t atelier/, /edition[\s\S]*surveillance/]] },
 };
 
 // Pages de cours : comme SPECS ; la page annonce chaque sortie (ecarts : celles qu'on ne compare pas).
