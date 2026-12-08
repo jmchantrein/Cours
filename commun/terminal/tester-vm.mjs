@@ -24,6 +24,9 @@ import path from "node:path";
 const ici = import.meta.dirname;
 const utf8demarrage = s => Buffer.from(s, "latin1").toString("utf8");
 const racine = path.resolve(ici, "../..");
+// Délai accordé à une commande avant de la dire bloquée. La VM est émulée : sur une machine lente (CI), `bats` y a
+// dépassé 60 s. Le bilan de chaque TP donne la commande la plus longue et sa durée.
+const DELAI = 180_000, DELAI_TOUCHES = 240_000;
 const vendor = path.join(ici, "vendor");
 
 // ---------------------------------------------------------------- la VM, pilotée comme la page
@@ -282,6 +285,8 @@ async function rejouerTP(tp) {
     // Sans pager : les touches de fin de commande que ce script tape gêneraient less (git log, git config --list).
     await vm.executer("export PAGER=cat GIT_PAGER=cat");
     const echecs = [], sorties = [], derniere = new Map();
+    // La commande la plus longue : le bilan l'affiche, pour voir la marge qui reste avant le délai (machine lente, CI).
+    let lente = { duree: 0, commande: "" };
     let kata = null;
     const vues = new Map();
     // L'état de départ, avant toute commande : les fichiers attendus sont là.
@@ -304,7 +309,9 @@ async function rejouerTP(tp) {
           .replace(/<Esc>/g, "\x1b").replace(/<CR>/g, "\r").replace(/<C-v>/g, "\x16").replace(/<C-r>/g, "\x12");
         avant = { quand: /\x1b\[\?1049h/, pause: 1500, envoyer: cles };
       }
-      const r = await vm.executer(commande, avant ? 120_000 : 60_000, avant);
+      const t0 = Date.now();
+      const r = await vm.executer(commande, avant ? DELAI_TOUCHES : DELAI, avant);
+      if (Date.now() - t0 > lente.duree) lente = { duree: Date.now() - t0, commande: commande.split("\n")[0] };
       const e = { commande, annonce, sortie: r.sortie, bloque: r.bloque };
       rang++;
       if (page) {
@@ -380,7 +387,7 @@ async function rejouerTP(tp) {
     }
     const lignes = page ? `${sorties.length} commandes rejouées, chaque sortie comparée à la page, contexte comparé après ${contextesVerifies} commandes, ${sectionsSeules} sections rejouées seules dans une VM neuve` + (gestesJoues ? `, ${gestesJoues} gestes joués touche par touche (ligne, curseur, écran, sortie)` : "")
       : `${sorties.length} commandes rejouées, 1re et dernière comparées à l'énoncé` + (indices.length ? `, ${indices.length} commandes d'indices (${indicesSeuls} hors corrigé, rejouées à la fin)` : "");
-    return { tp, secondes: vm.secondes, resume: lignes, echecs, comparables: comparables.length };
+    return { tp, secondes: vm.secondes, resume: lignes + (lente.commande ? `, la plus longue : ${lente.commande} (${Math.round(lente.duree / 1000)} s sur ${DELAI / 1000})` : ""), echecs, comparables: comparables.length };
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
