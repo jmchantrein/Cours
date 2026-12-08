@@ -406,7 +406,7 @@
     rendre-bloc(bloc[Le conteneur][
       - Le système de fichiers racine du conteneur est celui de l'image, en *lecture seule*
       - Les modifications vont dans une nouvelle couche en lecture/écriture : *copie à l'écriture* (_copy on write_), un fichier de l'image n'y est copié qu'au moment où on le modifie
-      - Supprimer le conteneur supprime cette couche
+      - Chaque conteneur a *sa propre* couche RW, supprimée avec lui
       - `docker container commit` fige cette couche dans une nouvelle image (plus loin)
     ]),
   ),
@@ -452,6 +452,7 @@
       - `mon_image` réutilise les n couches de `debian:13` : elles sont stockées *une seule fois* sur le disque
       - `docker system df -v` le montre : colonnes _SHARED SIZE_ et _UNIQUE SIZE_
       - Deux images partagent toujours un bloc continu depuis le bas de la pile (même image de base, mêmes premières couches)
+      - Seules les couches en lecture seule se partagent : chaque conteneur écrit dans sa propre couche RW
     ]),
   ),
   note: _note,
@@ -987,8 +988,9 @@
     1  bash
     8  bash
   # … (TTY, TIME et la ligne de ps omises)
-  # 519/560 sur l'hôte = 1/8 dans le conteneur
-  # (espace de noms PID, PID namespace)
+  # mêmes processus : 519/560 sur l'hôte = 1/8 ici
+  # le conteneur a sa propre numérotation :
+  # son espace de noms PID (PID namespace)
   ```])),
 )
 
@@ -1177,7 +1179,8 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
   rang(
     bloc[Namespace : isolation de base][
       - Un *namespace* (espace de noms) donne à un groupe de processus sa propre vue d'une ressource du noyau : processus (pid), réseau (net), montages (mnt), nom d'hôte (uts), utilisateurs (user)…
-      - Les processus d'un conteneur ne voient pas ceux d'un autre conteneur ou de l'hôte
+      - Les processus d'un conteneur ne voient pas ceux d'un autre conteneur ou de l'hôte ; l'hôte, lui, les voit tous
+      - pid : le conteneur numérote ses processus à part ; un même processus porte deux numéros (`bash` : 519 sur l'hôte, 1 dans `c3`)
       - Chaque conteneur a sa propre pile réseau, reliée par défaut à un _bridge_ (switch virtuel) de l'hôte
     ],
     bloc(role: "precaution")[Le prix d'un noyau partagé][
@@ -1202,7 +1205,7 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
     bloc[Cgroups (_control groups_, groupes de contrôle)][
       - Comptabilité et limitation des ressources par conteneur
       - Par défaut : *aucune* limite de CPU ni de mémoire
-      - Limiter : `--memory`, `--cpus`, `--cpuset-cpus`, `--pids-limit`
+      - Limiter : `--memory`, `--cpus`, `--cpuset-cpus`, `--pids-limit` (le _nombre_ de processus ; leur numérotation relève de l'espace de noms PID)
       - Sans limite, une _fork bomb_ fait tomber l'hôte (diapositive suivante)
     ],
   ),
