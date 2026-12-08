@@ -153,7 +153,7 @@
       client([client 2], [une autre fenêtre]),
       uncover("5-", align(center, text(size: px(20), fill: c.gris)[tous deux attachés à `admin`])),
     ),
-    boite([serveur tmux (un processus de la machine)], c.appli, fond: c.espace, stack(spacing: px(12),
+    boite([serveur tmux (un processus de la machine)], c.gris, fond: c.espace, stack(spacing: px(12),
       uncover("2-", boite([session `admin`], c.bleu, grid(columns: (1.6fr, 1fr), column-gutter: px(10),
         fenetre([fenêtre 0 : `edition`], ([0.0], [0.1])),
         fenetre([fenêtre 1 : `journaux`], ([1.0],)),

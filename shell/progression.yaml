@@ -591,7 +591,7 @@ modules:
 
   - id: tmux
     ordre: 13
-    titre: "tmux : un terminal qui survit à sa fenêtre"
+    titre: "tmux : le terminal qui survit"
     sous-titre: "Sessions, fenêtres, panneaux ; se détacher, se rattacher ; piloter sans s’attacher"
     carte: {col: 6, lig: 3}
     duree: 45
