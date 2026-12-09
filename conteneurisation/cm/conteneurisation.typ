@@ -1174,18 +1174,19 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
 = Bases · Sécurité
 
 == Namespaces : vues séparées, noyau partagé
-#let _note = none
+#let _note = [Sur Docker 29.9.3, conteneur debian:13 lancé avec --userns\=host (configuration par défaut) : readlink /proc/self/ns/\* donne pour user le même identifiant que l'hôte (4026531837), et des identifiants différents de l'hôte pour pid, net, mnt, uts et ipc. Avec userns-remap, user diffère aussi. Le namespace cgroup est privé sur un hôte en cgroup v2 (mode par défaut de Docker), partagé en cgroup v1.]
 #anime(
   rang(
     bloc[Namespace : isolation de base][
       - Un *namespace* (espace de noms) donne à un groupe de processus sa propre vue d'une ressource du noyau : processus (pid), réseau (net), montages (mnt), nom d'hôte (uts), utilisateurs (user)…
       - Les processus d'un conteneur ne voient pas ceux d'un autre conteneur ou de l'hôte ; l'hôte, lui, les voit tous
-      - pid : le conteneur numérote ses processus à part ; un même processus porte deux numéros (`bash` : 519 sur l'hôte, 1 dans `c3`)
+      - pid : un même processus porte deux numéros (`bash` : 519 sur l'hôte, 1 dans `c3`)
       - Chaque conteneur a sa propre pile réseau, reliée par défaut à un _bridge_ (switch virtuel) de l'hôte
     ],
     bloc(role: "precaution")[Le prix d'un noyau partagé][
       - Sans limite de ressources (cgroups), les processus peuvent encore se gêner
       - Modifier l'isolation par défaut exige de maîtriser les *capabilities*
+      - Docker crée pid, net, mnt, uts, ipc, *pas user* : root du conteneur = root de l'hôte. Seul le *user namespace* (`userns-remap`, plus loin) remappe les UID ; l'espace de noms PID ne renumérote que les processus
     ],
   ),
   source-de: [#link("https://man7.org/linux/man-pages/man7/namespaces.7.html")[namespaces(7)]],
@@ -1249,7 +1250,7 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
 )
 
 == Root du conteneur = root de l'hôte, sauf userns <root-conteneur>
-#let _note = [Sorties réelles (docker.io 26.1.5 de Debian 13). Vu de l’hôte, le processus du conteneur tourne sous l’UID de début de la plage de dockremap (docker container top) : 165536 sur un Debian 13 dont le premier compte occupe 100000:65536. À droite, démon lancé avec "userns-remap": "default" dans /etc/docker/daemon.json : root (0) dans le conteneur \= premier UID de la plage dockremap de /etc/subuid. Docker rootless donne le même effet.]
+#let _note = [Sorties réelles (docker.io 26.1.5 de Debian 13). Vu de l’hôte, le processus du conteneur tourne sous l’UID de début de la plage de dockremap (docker container top) : 165536 sur un Debian 13 dont le premier compte occupe 100000:65536. À droite, démon lancé avec "userns-remap": "default" dans /etc/docker/daemon.json : root (0) dans le conteneur \= premier UID de la plage dockremap de /etc/subuid. Docker rootless donne le même effet. UID et PID : sur Docker 29.9.3 avec userns-remap (plage dockremap:100000:65536), docker container top montre USER 100000 et PID 1032 pour sleep, qui est le PID 1 du conteneur et s'y voit en UID 0 ; sans userns, le PID diffère de la même façon. Le user namespace traduit les identifiants d'utilisateur et de groupe ; la numérotation des processus relève de l'espace de noms PID.]
 #anime(
   rang(
     bloc(role: "danger")[Par défaut : le même UID 0][
@@ -1288,6 +1289,7 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
     ],
   ),
   note(role: "precaution")[Même commande : seule la configuration du démon change (diapositive suivante).],
+  note(role: "precaution")[Le remappage ne porte que sur les *UID et GID* (`/etc/subuid`, `/etc/subgid`), jamais sur les *PID* : avec ou sans user namespace, le PID 1 du conteneur porte un autre numéro sur l'hôte (espace de noms PID).],
   note: _note,
 )
 
