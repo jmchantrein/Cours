@@ -406,7 +406,7 @@
     rendre-bloc(bloc[Le conteneur][
       - Le système de fichiers racine du conteneur est celui de l'image, en *lecture seule*
       - Les modifications vont dans une nouvelle couche en lecture/écriture : *copie à l'écriture* (_copy on write_), un fichier de l'image n'y est copié qu'au moment où on le modifie
-      - Supprimer le conteneur supprime cette couche
+      - Chaque conteneur a *sa propre* couche RW, supprimée avec lui
       - `docker container commit` fige cette couche dans une nouvelle image (plus loin)
     ]),
   ),
@@ -452,6 +452,7 @@
       - `mon_image` réutilise les n couches de `debian:13` : elles sont stockées *une seule fois* sur le disque
       - `docker system df -v` le montre : colonnes _SHARED SIZE_ et _UNIQUE SIZE_
       - Deux images partagent toujours un bloc continu depuis le bas de la pile (même image de base, mêmes premières couches)
+      - Seules les couches en lecture seule se partagent : chaque conteneur écrit dans sa propre couche RW
     ]),
   ),
   note: _note,
@@ -987,8 +988,9 @@
     1  bash
     8  bash
   # … (TTY, TIME et la ligne de ps omises)
-  # 519/560 sur l'hôte = 1/8 dans le conteneur
-  # (espace de noms PID, PID namespace)
+  # mêmes processus : 519/560 sur l'hôte = 1/8 ici
+  # le conteneur a sa propre numérotation :
+  # son espace de noms PID (PID namespace)
   ```])),
 )
 
@@ -1070,8 +1072,8 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
     ],
     bloc(role: "retenir")[Résumé][
       - Un `rm -rf` dans le conteneur ne touche que sa couche en écriture
-      - Supprimer le conteneur supprime ses données
-      - Pour garder des données : un *volume* (diapositive suivante)
+      - Supprimer le conteneur supprime sa couche en écriture, donc ce qu'il y a écrit
+      - Pour garder des données : un *montage* (dossier de l'hôte ou volume, diapositive suivante), qui survit au conteneur
     ],
   ),
   note: _note,
@@ -1092,25 +1094,26 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
       - Recommandé par la documentation Docker pour les données
     ],
   ),
-  note(role: "precaution")[Avant le « : », un chemin (`/…`) → montage de dossier ; un nom → volume nommé. Forme explicite, recommandée : `--mount type=volume,src=donnees,dst=/data` (ou `type=bind`).],
+  note(role: "precaution")[Avant le « : », un chemin (`/…`) → montage de dossier ; un nom → volume nommé, créé vide au lancement s'il n'existe pas. Forme explicite, recommandée : `--mount type=volume,src=donnees,dst=/data` (ou `type=bind`).],
   source-de: [#link("https://docs.docker.com/engine/storage/volumes/")[Docker, Volumes] · #link("https://docs.docker.com/engine/storage/bind-mounts/")[Docker, Bind mounts]],
   note: _note,
 )
 
-== Montages : deux pièges, à vous <montages-pieges>
-#let _note = [Laisser chercher : corrigé sur la diapositive suivante.]
+== Montages : trois pièges, à vous <montages-pieges>
+#let _note = [Faire écrire chaque prédiction avant de lancer la commande : corrigé sur les deux diapositives suivantes.]
 #anime(
   rang(
-    bloc(role: "question")[À vous][
+    bloc(role: "question")[À vous : prédisez, puis lancez][
       + Montez un *dossier vide de l'hôte* sur `/usr/share/nginx/html` d'un conteneur `nginx` (`-p 8080:80`), puis ouvrez `http://localhost:8080`. Que se passe-t-il ? Et avec un *volume nommé vide* ?
       + Depuis un conteneur `debian`, créez un dossier et un fichier dans un montage de dossier (`mkdir /data/build && touch /data/build/sortie`). Supprimez-les depuis l'hôte, *sans sudo*. Que se passe-t-il ? Pourquoi ?
+      + Relancez les deux `nginx` du 1, nommés `avec_dossier` et `avec_volume`. Dans chacun, créez `essai` dans la racine web et `/tmp/notes`, puis *supprimez les conteneurs*. Que reste-t-il, et où ?
     ],
   ),
   note(role: "pratique")[Prérequis : `mkdir vide partage` dans le répertoire courant (sinon Docker crée les dossiers absents au nom de root).],
   note: _note,
 )
 
-== Montages : deux pièges, corrigé
+== Montages : trois pièges, corrigé
 #let _note = [Sur docker.io 26.1.5 de Debian 13, nginx:1.29-alpine, debian:13 : dossier vide en bind mount → 403 ; volume nommé vide → 200 (pré-rempli depuis l’image) ; dossier créé par le conteneur : propriétaire 0, rm refusé à l’utilisateur 1000 ; avec --user 1000:1000, fichier à l’utilisateur. Lignes complètes de ls -ln à recopier avec conteneurisation/cm/rejouer.sh.]
 #corriges(note: _note,
   (1, [Dossier vide, puis volume nommé vide, sur la racine web de nginx],
@@ -1141,20 +1144,49 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
   ```])),
 )
 
+== Montages : trois pièges, corrigé (suite)
+#let _note = [Sur Docker 29.9.3, nginx:alpine (1.31.10), à rejouer sur docker.io 26.1.5 de Debian 13 avec conteneurisation/cm/rejouer.sh. docker container diff liste les changements de la couche en écriture par rapport à l'image : A ajouté, C modifié, D supprimé ; grep ne garde ici que /tmp et la racine web (nginx écrit aussi dans /run et /var/cache). Le fichier essai créé dans avec\_dossier, lui aussi, n'est pas dans la couche : il est dans vide/, sur l'hôte. Un volume nommé ne disparaît qu'avec docker volume rm ; un volume anonyme (-v /chemin, sans nom) disparaît avec --rm ou docker container rm -v.]
+#corriges(note: _note,
+  (3, [Fichiers écrits dans un montage et dans `/tmp`, puis conteneurs supprimés],
+    reponse(terminal(titre: none, taille: px(18))[```
+  $ docker container exec avec_dossier \
+      touch /usr/share/nginx/html/essai /tmp/notes
+  $ docker container exec avec_volume \
+      touch /usr/share/nginx/html/essai /tmp/notes
+  $ docker container diff avec_volume | grep -e tmp -e html
+  C /tmp
+  A /tmp/notes
+  # essai n'y est pas : un montage est hors de la couche en écriture
+  $ docker container rm -f avec_dossier avec_volume
+  avec_dossier
+  avec_volume
+  $ ls vide
+  essai
+  # fichier de l'hôte : il reste
+  $ docker container run --rm -v vide_nomme:/d alpine ls /d
+  50x.html
+  essai
+  index.html
+  # le volume survit au conteneur ; /tmp/notes a disparu avec lui
+  ```])),
+)
+
 = Bases · Sécurité
 
 == Namespaces : vues séparées, noyau partagé
-#let _note = none
+#let _note = [Sur Docker 29.9.3, conteneur debian:13 lancé avec --userns\=host (configuration par défaut) : readlink /proc/self/ns/\* donne pour user le même identifiant que l'hôte (4026531837), et des identifiants différents de l'hôte pour pid, net, mnt, uts et ipc. Avec userns-remap, user diffère aussi. Le namespace cgroup est privé sur un hôte en cgroup v2 (mode par défaut de Docker), partagé en cgroup v1.]
 #anime(
   rang(
     bloc[Namespace : isolation de base][
       - Un *namespace* (espace de noms) donne à un groupe de processus sa propre vue d'une ressource du noyau : processus (pid), réseau (net), montages (mnt), nom d'hôte (uts), utilisateurs (user)…
-      - Les processus d'un conteneur ne voient pas ceux d'un autre conteneur ou de l'hôte
+      - Les processus d'un conteneur ne voient pas ceux d'un autre conteneur ou de l'hôte ; l'hôte, lui, les voit tous
+      - pid : un même processus porte deux numéros (`bash` : 519 sur l'hôte, 1 dans `c3`)
       - Chaque conteneur a sa propre pile réseau, reliée par défaut à un _bridge_ (switch virtuel) de l'hôte
     ],
     bloc(role: "precaution")[Le prix d'un noyau partagé][
       - Sans limite de ressources (cgroups), les processus peuvent encore se gêner
       - Modifier l'isolation par défaut exige de maîtriser les *capabilities*
+      - Docker crée pid, net, mnt, uts, ipc, *pas user* : root du conteneur = root de l'hôte. Seul le *user namespace* (`userns-remap`, plus loin) remappe les UID ; l'espace de noms PID ne renumérote que les processus
     ],
   ),
   source-de: [#link("https://man7.org/linux/man-pages/man7/namespaces.7.html")[namespaces(7)]],
@@ -1174,7 +1206,7 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
     bloc[Cgroups (_control groups_, groupes de contrôle)][
       - Comptabilité et limitation des ressources par conteneur
       - Par défaut : *aucune* limite de CPU ni de mémoire
-      - Limiter : `--memory`, `--cpus`, `--cpuset-cpus`, `--pids-limit`
+      - Limiter : `--memory`, `--cpus`, `--cpuset-cpus`, `--pids-limit` (le _nombre_ de processus ; leur numérotation relève de l'espace de noms PID)
       - Sans limite, une _fork bomb_ fait tomber l'hôte (diapositive suivante)
     ],
   ),
@@ -1218,7 +1250,7 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
 )
 
 == Root du conteneur = root de l'hôte, sauf userns <root-conteneur>
-#let _note = [Sorties réelles (docker.io 26.1.5 de Debian 13). Vu de l’hôte, le processus du conteneur tourne sous l’UID de début de la plage de dockremap (docker container top) : 165536 sur un Debian 13 dont le premier compte occupe 100000:65536. À droite, démon lancé avec "userns-remap": "default" dans /etc/docker/daemon.json : root (0) dans le conteneur \= premier UID de la plage dockremap de /etc/subuid. Docker rootless donne le même effet.]
+#let _note = [Sorties réelles (docker.io 26.1.5 de Debian 13). Vu de l’hôte, le processus du conteneur tourne sous l’UID de début de la plage de dockremap (docker container top) : 165536 sur un Debian 13 dont le premier compte occupe 100000:65536. À droite, démon lancé avec "userns-remap": "default" dans /etc/docker/daemon.json : root (0) dans le conteneur \= premier UID de la plage dockremap de /etc/subuid. Docker rootless donne le même effet. UID et PID : sur Docker 29.9.3 avec userns-remap (plage dockremap:100000:65536), docker container top montre USER 100000 et PID 1032 pour sleep, qui est le PID 1 du conteneur et s'y voit en UID 0 ; sans userns, le PID diffère de la même façon. Le user namespace traduit les identifiants d'utilisateur et de groupe ; la numérotation des processus relève de l'espace de noms PID.]
 #anime(
   rang(
     bloc(role: "danger")[Par défaut : le même UID 0][
@@ -1257,6 +1289,7 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
     ],
   ),
   note(role: "precaution")[Même commande : seule la configuration du démon change (diapositive suivante).],
+  note(role: "precaution")[Le remappage ne porte que sur les *UID et GID* (`/etc/subuid`, `/etc/subgid`), jamais sur les *PID* : avec ou sans user namespace, le PID 1 du conteneur porte un autre numéro sur l'hôte (espace de noms PID).],
   note: _note,
 )
 
@@ -1498,6 +1531,83 @@ $ docker container inspect -f '{{.State.ExitCode}}' c5
   ),
   source-de: [#link("https://docs.docker.com/engine/network/drivers/bridge/")[Docker, pilote bridge]],
   note: _note,
+)
+
+== Réseau : prédire, à vous <reseau-predire>
+#let _note = [Faire écrire chaque prédiction avant de lancer la commande : corrigé sur les deux diapositives suivantes. L'image nginx déclare EXPOSE 80.]
+#anime(
+  rang(
+    bloc(role: "pratique", poids: 0.8)[Terminal][
+      #terminal(taille: px(19))[
+  ```
+  $ docker container run -d --name srv nginx
+  $ docker container run -d --name cli \
+      alpine sleep infinity
+  # … (chaque run -d affiche l'identifiant
+  #    du conteneur)
+  ```
+      ]
+    ],
+    bloc(role: "question", poids: 1.2)[À vous : prédisez, puis lancez][
+      + `docker container exec cli wget -qO- srv` : que répond-il ? Et avec l'*adresse IP* de `srv` ?
+      + `srv` n'a pas d'option `-p`. `cli` peut-il le joindre ? À quoi sert alors le `EXPOSE 80` de l'image ?
+      + Reliez `srv` et `cli` à un réseau utilisateur `app` (`docker network connect`), puis relancez le `wget` par le nom.
+      + Un collègue veut la page de `srv` depuis *un autre poste* du réseau local. Que faites-vous, et quelle adresse tape-t-il ?
+    ],
+  ),
+  note: _note,
+)
+
+== Réseau : prédire, corrigé
+#let _note = [Sorties réelles, Docker 29.9.3, nginx:alpine (1.31.10) ; à rejouer sur docker.io 26.1.5 de Debian 13 avec conteneurisation/cm/rejouer.sh. L'adresse 172.17.0.2 varie : docker container inspect la donne. docker container port liste les ports publiés : rien ici, malgré EXPOSE 80. Doc Docker (Dockerfile reference, EXPOSE) : « The EXPOSE instruction doesn't actually publish the port. It functions as a type of documentation ».]
+#corriges(note: _note,
+  (1, [`wget` par le nom, puis par l'adresse IP, sur le bridge par défaut],
+    reponse(terminal(titre: none, taille: px(18))[```
+  $ docker container exec cli wget -qO- srv
+  wget: bad address 'srv'
+  # bridge par défaut : pas de résolution de noms
+  $ docker container inspect srv \
+      -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}'
+  172.17.0.2
+  $ docker container exec cli wget -qO- 172.17.0.2 | grep title
+  <title>Welcome to nginx!</title>
+  # même bridge : trafic direct, par IP
+  ```])),
+  (2, [Sans `-p` : joignable ? Rôle d'`EXPOSE`],
+    reponse(terminal(titre: none, taille: px(18))[```
+  # oui : la réponse 1 l'a joint, sans -p
+  $ docker container port srv
+  # rien : EXPOSE documente le port, il ne publie rien
+  # -p ne sert qu'à entrer depuis l'extérieur de l'hôte
+  ```])),
+)
+
+== Réseau : prédire, corrigé (suite)
+#let _note = [Sorties réelles, Docker 29.9.3, nginx:alpine (1.31.10). Sur un hôte avec IPv6, docker container ls montre aussi [::]:8080-\>80/tcp. L'hôte lui-même joint 172.17.0.2, puisqu'il est relié à docker0 ; le poste du collègue, non : le réseau local n'a aucune route vers 172.17.0.0/16, réseau privé interne à l'hôte. On ne peut pas ajouter -p à un conteneur existant : il faut en lancer un nouveau. Publier srv (ou le relancer avec -p) suffit ; un conteneur qui ne doit être joint que par d'autres conteneurs (une base) ne se publie pas.]
+#corriges(note: _note,
+  (3, [Réseau utilisateur, puis `wget` par le nom],
+    reponse(terminal(titre: none, taille: px(18))[```
+  $ docker network create app
+  # … (identifiant du réseau)
+  $ docker network connect app srv
+  $ docker network connect app cli
+  $ docker container exec cli wget -qO- srv | grep title
+  <title>Welcome to nginx!</title>
+  # réseau utilisateur : DNS intégré (127.0.0.11)
+  ```])),
+  (4, [La page de `srv` depuis un autre poste],
+    reponse(terminal(titre: none, taille: px(18))[```
+  $ docker container run -d --name pub -p 8080:80 nginx
+  # … (identifiant du conteneur)
+  $ docker container ls --format 'table {{.Names}}\t{{.Ports}}'
+  NAMES     PORTS
+  pub       0.0.0.0:8080->80/tcp
+  cli
+  srv       80/tcp
+  # srv : port documenté ; pub : port publié (DNAT)
+  # le collègue tape http://<IP de l'hôte>:8080
+  # 172.17.0.x : réseau interne à l'hôte, sans route depuis le réseau local
+  ```])),
 )
 
 = Utilisation avancée

@@ -26,6 +26,12 @@ run 'docker container run -d --name web -p 8080:80 nginx:1.29-alpine >/dev/null;
 # Persistance : piège du montage écrit en root
 run 'mkdir -p partage && docker container run --rm -v "$PWD/partage:/data" debian:13 sh -c "mkdir /data/build && touch /data/build/sortie" && ls -ln partage; rm -rf partage/build; sudo rm -rf partage'
 
+# Persistance : ce qui survit à la suppression du conteneur (diapositive « Montages : trois pièges, corrigé (suite) »)
+run 'mkdir -p vide && docker container run -d --name avec_dossier -v "$PWD/vide:/usr/share/nginx/html" nginx >/dev/null && docker container run -d --name avec_volume -v vide_nomme:/usr/share/nginx/html nginx >/dev/null && for c in avec_dossier avec_volume; do docker container exec $c touch /usr/share/nginx/html/essai /tmp/notes; done; docker container diff avec_volume | grep -e tmp -e html; docker container rm -f avec_dossier avec_volume; ls vide; docker container run --rm -v vide_nomme:/d alpine ls /d; docker volume rm vide_nomme; sudo rm -rf vide'
+
+# Réseau : prédire (diapositives « Réseau : prédire »)
+run 'docker container run -d --name srv nginx >/dev/null && docker container run -d --name cli alpine sleep infinity >/dev/null; docker container exec cli wget -qO- srv; ip=$(docker container inspect srv -f "{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}"); echo $ip; docker container exec cli wget -qO- $ip | grep title; docker container port srv; docker network create app >/dev/null && docker network connect app srv && docker network connect app cli && docker container exec cli wget -qO- srv | grep title; docker container run -d --name pub -p 8080:80 nginx >/dev/null; docker container ls --format "table {{.Names}}\t{{.Ports}}"; docker container rm -f srv cli pub; docker network rm app'
+
 # Dockerfile : fil rouge hello
 printf 'server {\n  listen 80;\n  default_type text/plain;\n  location / {\n    return 200 "Bonjour depuis $hostname\\n";\n  }\n}\n' > hello.conf
 printf 'FROM nginx:1.29-alpine\nCOPY hello.conf /etc/nginx/conf.d/default.conf\nEXPOSE 80\nHEALTHCHECK --interval=5s \\\n  CMD wget -qO- http://localhost/ || exit 1\n' > Dockerfile
